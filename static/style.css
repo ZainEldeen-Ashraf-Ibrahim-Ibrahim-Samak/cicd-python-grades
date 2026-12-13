@@ -1,0 +1,49 @@
+/* 1. Variables: change a colour here and it changes everywhere */
+:root {
+  --page: #f4f6f8;
+  --card: #ffffff;
+  --text: #1f2937;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --primary: #2563eb;
+}
+
+/* 2. Dark mode: the same names, other values */
+body.dark {
+  --page: #0f172a;
+  --card: #1e293b;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --line: #334155;
+}
+
+/* 3. Page */
+body { font-family: system-ui, sans-serif; background: var(--page); color: var(--text); margin: 0; }
+main { max-width: 560px; margin: 40px auto; padding: 24px; background: var(--card); border-radius: 12px; box-shadow: 0 2px 12px #0002; }
+header { display: flex; justify-content: space-between; align-items: center; }
+
+/* 4. Summary cards: a grid with two columns */
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 12px; text-align: center; }
+.card b { display: block; font-size: 22px; color: var(--primary); }
+.card span { font-size: 12px; color: var(--muted); }
+
+/* 5. Inputs and buttons */
+input { box-sizing: border-box; width: 100%; padding: 8px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); }
+button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); cursor: pointer; }
+button:hover { border-color: var(--primary); }
+
+/* 6. Table */
+table { width: 100%; border-collapse: collapse; }
+th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; }
+th { cursor: pointer; user-select: none; }
+th:hover { color: var(--primary); }
+tr.pass td:last-child { color: #16a34a; font-weight: bold; }
+tr.fail td:last-child { color: #dc2626; font-weight: bold; }
+#empty { text-align: center; color: var(--muted); }
+footer { margin-top: 24px; font-size: 12px; color: var(--muted); }
+
+/* 7. Small screens */
+@media (max-width: 600px) {
+  main { margin: 0; border-radius: 0; min-height: 100vh; }
+}

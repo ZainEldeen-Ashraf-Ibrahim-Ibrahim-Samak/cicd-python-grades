@@ -23,3 +23,20 @@ def report(students: dict[str, list[float]]) -> list[dict]:
         for name, scores in students.items()
     ]
     return sorted(rows, key=lambda row: row["average"], reverse=True)
+
+
+def passed(row: dict) -> bool:
+    """A student passes with any grade except F."""
+    return row["grade"] != "F"
+
+
+def summary(rows: list[dict]) -> dict:
+    """Numbers shown above the table."""
+    if not rows:
+        return {"students": 0, "class_average": 0, "top": "-", "pass_rate": 0}
+    return {
+        "students": len(rows),
+        "class_average": average([row["average"] for row in rows]),
+        "top": max(rows, key=lambda row: row["average"])["name"],
+        "pass_rate": round(100 * sum(passed(row) for row in rows) / len(rows)),
+    }

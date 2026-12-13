@@ -1,7 +1,7 @@
 import pytest
 
 from build import render
-from grades.core import average, letter_grade, report
+from grades.core import average, letter_grade, passed, report, summary
 
 
 @pytest.mark.parametrize(
@@ -34,3 +34,17 @@ def test_report_is_sorted():
 def test_page_escapes_names():
     page = render([{"name": "<script>", "average": 90, "grade": "A"}], "test", "abc", "1")
     assert "<script>" not in page
+
+
+def test_passed():
+    assert passed({"grade": "D"})
+    assert not passed({"grade": "F"})
+
+
+def test_summary():
+    stats = summary(report({"low": [40], "high": [90]}))
+    assert stats == {"students": 2, "class_average": 65, "top": "high", "pass_rate": 50}
+
+
+def test_summary_of_nobody():
+    assert summary([])["students"] == 0
