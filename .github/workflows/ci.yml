@@ -1,0 +1,152 @@
+# Continuous Integration: every change is linted, tested, scanned and built
+name: 01 - CI
+
+on:
+  push:
+    branches: [main, develop, 'feature/**', 'release/**']
+  pull_request:
+    branches: [main]
+  # Manual run from the Actions tab, with inputs
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [development, staging, production]
+        default: development
+      run_audit:
+        description: Run the security scan
+        type: boolean
+        default: true
+  # Every Monday at 06:00 UTC
+  schedule:
+    - cron: '0 6 * * 1'
+
+# The GITHUB_TOKEN can only read the code in this workflow
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: '3.13'
+
+jobs:
+  # Jobs without "needs" start in parallel: info, lint, test, security
+  info:
+    name: Context and expressions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Print the GitHub context
+        # Values go through env (not straight into the script) to avoid script injection
+        env:
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+          SHA: ${{ github.sha }}
+          TARGET: ${{ inputs.environment || 'development' }}
+        run: |
+          echo "Event: $EVENT"
+          echo "Repository: $REPO"
+          echo "Branch: $BRANCH"
+          echo "Started by: $ACTOR"
+          echo "Commit: $SHA"
+          echo "Target environment: $TARGET"
+      - name: Only on the main branch
+        if: github.ref == 'refs/heads/main'
+        run: echo "This is the main branch"
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+      - name: Install Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+
+  test:
+    name: Test (Python ${{ matrix.python }} on ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -v
+
+  security:
+    name: Security scan
+    if: github.event_name != 'workflow_dispatch' || inputs.run_audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -r requirements-dev.txt
+      - name: Fail on known vulnerabilities
+        run: pip-audit -r requirements-dev.txt
+
+  build:
+    name: Build
+    needs: [lint, test, security] # sequential: waits for the three jobs
+    # Still build when the security scan was switched off by hand
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: python build.py
+        env:
+          APP_ENV: ${{ inputs.environment || 'development' }}
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_NUMBER: ${{ github.run_number }}
+      - name: Save the build as an artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-dist
+          path: dist/
+          retention-days: 7
+
+  verify:
+    name: Verify artifact
+    needs: build
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      # A new runner starts empty, so the files are passed between jobs as an artifact
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: dist
+      - run: |
+          test -f dist/index.html
+          ls -R dist
+
+  notify:
+    name: Report failure
+    needs: [lint, test, security, build, verify]
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write the failure to the run summary
+        env:
+          BRANCH: ${{ github.ref_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: echo "CI failed on $BRANCH - $RUN_URL" >> "$GITHUB_STEP_SUMMARY"

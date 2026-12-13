@@ -1,0 +1,24 @@
+# Workflows can react to much more than code pushes
+name: 04 - Repository events
+
+on:
+  issues:
+    types: [opened]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: Report the event
+    runs-on: ubuntu-latest
+    steps:
+      - name: Describe what happened
+        env:
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          TITLE: ${{ github.event.issue.title || github.event.release.name || 'manual run' }}
+        run: echo "$EVENT $ACTION - $TITLE" >> "$GITHUB_STEP_SUMMARY"
